@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AOU GPA Calculator</title>
+    <style>
+        :root {
+            --bg-off-white: #fdfdfd;
+            --dark-blue: #0A2342;
+            --accent-blue: #174276;
+            --text-dark: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-off-white);
+            color: var(--text-dark);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border-top: 6px solid var(--dark-blue);
+        }
+
+        h1, h2 {
+            color: var(--dark-blue);
+            text-align: center;
+        }
+
+        /* Form Styling */
+        .form-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        input, select, button {
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        input { flex: 2; }
+        select { flex: 1; }
+        
+        button {
+            background-color: var(--dark-blue);
+            color: white;
+            border: none;
+            cursor: pointer;
+            flex: 1;
+            font-weight: bold;
+            transition: background 0.3s ease;
+        }
+
+        button:hover {
+            background-color: var(--accent-blue);
+        }
+
+        /* Table Styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background-color: var(--dark-blue);
+            color: white;
+        }
+
+        .delete-btn {
+            background-color: #dc3545;
+            padding: 6px 12px;
+            font-size: 14px;
+            flex: none;
+        }
+
+        .delete-btn:hover { background-color: #c82333; }
+
+        /* Summary Section */
+        .summary {
+            display: flex;
+            justify-content: space-between;
+            background-color: var(--dark-blue);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        /* Modal Pop-up */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 35, 66, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: var(--bg-off-white);
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 400px;
+            border: 4px solid var(--dark-blue);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .modal-content h2 { margin-top: 0; }
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Welcome Pop-up Modal -->
+    <div id="welcomeModal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Welcome to AOU GPA Calculator!</h2>
+            <p>Track your courses, credits, and GPA seamlessly. All your data is saved securely on your device.</p>
+            <button onclick="closeModal()">Start Calculating</button>
+        </div>
+    </div>
+
+    <!-- Main App Interface -->
+    <div class="container">
+        <h1>AOU GPA Calculator</h1>
+        
+        <div class="form-group">
+            <input type="text" id="courseName" placeholder="Course Name (e.g. MKT112)" required>
+            <input type="number" id="courseCredits" placeholder="Credits" min="1" max="10" required>
+            <select id="courseGrade">
+                <option value="A">A</option>
+                <option value="B+">B+</option>
+                <option value="B">B</option>
+                <option value="C+">C+</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+                <option value="F">F</option>
+            </select>
+            <button onclick="addCourse()">Add Course</button>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Course</th>
+                    <th>Credits</th>
+                    <th>Grade</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="courseList">
+                <!-- Courses injected via JavaScript -->
+            </tbody>
+        </table>
+
+        <div class="summary">
+            <span>Total Credits: <span id="totalCredits">0</span></span>
+            <span>Cumulative GPA: <span id="cumulativeGPA">0.00</span></span>
+        </div>
+    </div>
+
+    <script>
+        // GPA Scale Mapping
+        const gradeScale = {
+            'A': 4.0, 'B+': 3.5, 'B': 3.0, 'C+': 2.5, 'C': 2.0, 'D': 1.0, 'F': 0.0
+        };
+
+        // Initialize courses array from browser Local Storage
+        let courses = JSON.parse(localStorage.getItem('aou_courses')) || [];
+
+        // Application Start
+        window.onload = () => {
+            // Check if user has visited before to handle the pop-up
+            if (!localStorage.getItem('aou_visited')) {
+                document.getElementById('welcomeModal').classList.remove('hidden');
+                localStorage.setItem('aou_visited', 'true');
+            } else {
+                document.getElementById('welcomeModal').classList.add('hidden');
+            }
+            renderTable();
+        };
+
+        // Close Welcome Pop-up
+        function closeModal() {
+            document.getElementById('welcomeModal').classList.add('hidden');
+        }
+
+        // Add a new course
+        function addCourse() {
+            const name = document.getElementById('courseName').value;
+            const credits = parseFloat(document.getElementById('courseCredits').value);
+            const grade = document.getElementById('courseGrade').value;
+
+            if (!name || isNaN(credits)) {
+                alert("Please enter a valid course name and credit amount.");
+                return;
+            }
+
+            const course = { id: Date.now(), name, credits, grade };
+            courses.push(course);
+            saveAndRender();
+            
+            // Clear inputs
+            document.getElementById('courseName').value = '';
+            document.getElementById('courseCredits').value = '';
+        }
+
+        // Remove a course
+        function deleteCourse(id) {
+            courses = courses.filter(c => c.id !== id);
+            saveAndRender();
+        }
+
+        // Save to Local Storage and Update UI
+        function saveAndRender() {
+            localStorage.setItem('aou_courses', JSON.stringify(courses));
+            renderTable();
+        }
+
+        // Render the Table and Calculate GPA
+        function renderTable() {
+            const tbody = document.getElementById('courseList');
+            tbody.innerHTML = '';
+            
+            let totalCredits = 0;
+            let totalQualityPoints = 0;
+
+            courses.forEach(course => {
+                // Math for GPA
+                const points = gradeScale[course.grade] * course.credits;
+                totalCredits += course.credits;
+                totalQualityPoints += points;
+
+                // Create Row
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${course.name}</td>
+                    <td>${course.credits}</td>
+                    <td>${course.grade}</td>
+                    <td><button class="delete-btn" onclick="deleteCourse(${course.id})">Delete</button></td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // Update Summary Bar
+            const gpa = totalCredits === 0 ? 0 : (totalQualityPoints / totalCredits);
+            document.getElementById('totalCredits').innerText = totalCredits;
+            document.getElementById('cumulativeGPA').innerText = gpa.toFixed(2);
+        }
+    </script>
+</body>
+</html>
