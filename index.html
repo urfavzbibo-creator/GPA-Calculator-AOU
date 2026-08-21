@@ -12,6 +12,7 @@
             --text-dark: #333;
             --border-light: #e0e0e0;
             --warning-red: #dc3545;
+            --success-green: #28a745;
         }
 
         body {
@@ -25,7 +26,7 @@
         }
 
         .container {
-            max-width: 900px;
+            max-width: 950px;
             width: 100%;
             background: white;
             padding: 30px;
@@ -100,13 +101,16 @@
         
         .boost-msg {
             color: #0056b3;
-            font-size: 0.9rem;
-            font-style: italic;
+            font-size: 0.95rem;
         }
         .boost-grade {
             font-weight: bold;
             color: #d9534f;
-            font-size: 1rem;
+            font-size: 1.05rem;
+        }
+        .projected-text {
+            font-weight: bold;
+            color: var(--success-green);
         }
 
         /* Summary Section */
@@ -124,6 +128,11 @@
 
         .summary div { display: flex; flex-direction: column; gap: 5px; }
         .summary-right { text-align: right; font-size: 1.3rem; justify-content: center;}
+        
+        #projectedGpaContainer {
+            font-size: 1.05rem;
+            color: #98fb98; /* Light green to pop on dark blue */
+        }
 
         /* Modal Pop-up */
         .modal-overlay {
@@ -155,7 +164,7 @@
     <div id="welcomeModal" class="modal-overlay">
         <div class="modal-content">
             <h2 style="border:none; color:var(--dark-blue); font-size:1.8rem;">Welcome to AOU GPA Calculator!</h2>
-            <p>Log your past courses, then add your current semester as "Planned (TBD)" to automatically see the grades you need to boost your GPA!</p>
+            <p>Log your past courses, then add your current semester as "Planned (TBD)". The calculator will instantly tell you the grades you need and predict your future Total GPA!</p>
             <button onclick="closeModal()">Start Calculating</button>
         </div>
     </div>
@@ -201,11 +210,12 @@
 
         <div class="summary">
             <div>
-                <span>Attempted Credits (GPA Denominator): <span id="totalAttempted">0</span></span>
+                <span>Attempted Credits: <span id="totalAttempted">0</span></span>
                 <span style="color: #a3c2e0;">Earned Credits (For Graduation): <span id="totalEarned">0</span></span>
             </div>
             <div class="summary-right">
-                <span>Cumulative GPA: <span id="cumulativeGPA">0.00</span></span>
+                <span>Current GPA: <span id="cumulativeGPA">0.00</span></span>
+                <span id="projectedGpaContainer" style="display: none;">Projected Total GPA: <span id="projectedGPA">0.00</span></span>
             </div>
         </div>
     </div>
@@ -215,12 +225,12 @@
             'A': 4.0, 'B+': 3.5, 'B': 3.0, 'C+': 2.5, 'C': 2.0, 'D': 1.0, 'F': 0.0
         };
 
-        let courses = JSON.parse(localStorage.getItem('aou_courses_v5')) || [];
+        let courses = JSON.parse(localStorage.getItem('aou_courses_v6')) || [];
 
         window.onload = () => {
-            if (!localStorage.getItem('aou_visited_v5')) {
+            if (!localStorage.getItem('aou_visited_v6')) {
                 document.getElementById('welcomeModal').classList.remove('hidden');
-                localStorage.setItem('aou_visited_v5', 'true');
+                localStorage.setItem('aou_visited_v6', 'true');
             } else {
                 document.getElementById('welcomeModal').classList.add('hidden');
             }
@@ -258,19 +268,19 @@
         }
 
         function saveAndRender() {
-            localStorage.setItem('aou_courses_v5', JSON.stringify(courses));
+            localStorage.setItem('aou_courses_v6', JSON.stringify(courses));
             renderTranscript();
         }
 
-        // Calculates the required grade to bring the current GPA up
+        // Returns the target grade label and its math value for projections
         function getRequiredGradeToBoost(currentGPA) {
-            if (currentGPA >= 4.0) return "A (to maintain max GPA)";
-            if (currentGPA >= 3.5) return "A";
-            if (currentGPA >= 3.0) return "B+";
-            if (currentGPA >= 2.5) return "B";
-            if (currentGPA >= 2.0) return "C+";
-            if (currentGPA >= 1.0) return "C";
-            return "D";
+            if (currentGPA >= 4.0) return { label: "A", value: 4.0 };
+            if (currentGPA >= 3.5) return { label: "A", value: 4.0 };
+            if (currentGPA >= 3.0) return { label: "B+", value: 3.5 };
+            if (currentGPA >= 2.5) return { label: "B", value: 3.0 };
+            if (currentGPA >= 2.0) return { label: "C+", value: 2.5 };
+            if (currentGPA >= 1.0) return { label: "C", value: 2.0 };
+            return { label: "D", value: 1.0 };
         }
 
         function renderTranscript() {
@@ -280,8 +290,9 @@
             let globalAttemptedCredits = 0;
             let globalEarnedCredits = 0;
             let globalEarnedPoints = 0;
+            let globalTbdCredits = 0;
 
-            // FIRST PASS: Calculate Current Cumulative GPA based ONLY on completed courses
+            // FIRST PASS: Isolate completed vs planned courses
             courses.forEach(course => {
                 if (course.grade !== 'TBD') {
                     globalAttemptedCredits += course.credits;
@@ -289,12 +300,21 @@
                     if (course.grade !== 'F') {
                         globalEarnedCredits += course.credits;
                     }
+                } else {
+                    globalTbdCredits += course.credits;
                 }
             });
 
-            // Calculate the baseline GPA before looking at TBD courses
+            // Calculate current GPA and the future projection
             const baseGPA = globalAttemptedCredits === 0 ? 0 : (globalEarnedPoints / globalAttemptedCredits);
-            const boostTargetGrade = getRequiredGradeToBoost(baseGPA);
+            const target = getRequiredGradeToBoost(baseGPA);
+            
+            let projectedGPA = 0;
+            if (globalAttemptedCredits === 0) {
+                projectedGPA = target.value; // First semester users just inherit the target value
+            } else {
+                projectedGPA = (globalEarnedPoints + (globalTbdCredits * target.value)) / (globalAttemptedCredits + globalTbdCredits);
+            }
 
             // Group courses for display
             const groupedCourses = courses.reduce((acc, course) => {
@@ -329,12 +349,11 @@
                     
                     let gradeDisplay = course.grade;
                     
-                    // If this is a current semester course (TBD), display the dynamic message
                     if (isPlanned) {
                         if (globalAttemptedCredits === 0) {
-                            gradeDisplay = `<span class="boost-msg">Log past courses to calculate required grades.</span>`;
+                            gradeDisplay = `<span class="boost-msg">Aim for an <span class="boost-grade">${target.label}</span> to establish a Total GPA of <span class="projected-text">${projectedGPA.toFixed(2)}</span></span>`;
                         } else {
-                            gradeDisplay = `<span class="boost-msg">In order to increase your GPA, you must achieve at least a <span class="boost-grade">${boostTargetGrade}</span></span>`;
+                            gradeDisplay = `<span class="boost-msg">To increase your GPA, achieve at least a <span class="boost-grade">${target.label}</span>. Total GPA will become <span class="projected-text">${projectedGPA.toFixed(2)}</span></span>`;
                         }
                     }
 
@@ -352,9 +371,19 @@
                 container.innerHTML += tableHTML;
             }
 
+            // Update bottom summary values
             document.getElementById('totalAttempted').innerText = globalAttemptedCredits;
             document.getElementById('totalEarned').innerText = globalEarnedCredits;
             document.getElementById('cumulativeGPA').innerText = baseGPA.toFixed(2);
+            
+            // Toggle Projected GPA visibility in the footer
+            const projectedContainer = document.getElementById('projectedGpaContainer');
+            if (globalTbdCredits > 0) {
+                projectedContainer.style.display = 'block';
+                document.getElementById('projectedGPA').innerText = projectedGPA.toFixed(2);
+            } else {
+                projectedContainer.style.display = 'none';
+            }
         }
     </script>
 </body>
