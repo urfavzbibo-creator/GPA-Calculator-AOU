@@ -11,6 +11,8 @@
             --accent-blue: #174276;
             --text-dark: #333;
             --border-light: #e0e0e0;
+            --success-green: #28a745;
+            --warning-red: #dc3545;
         }
 
         body {
@@ -73,7 +75,18 @@
         }
 
         button:hover { background-color: var(--accent-blue); }
-        button:disabled { background-color: #a0a0a0; cursor: not-allowed; }
+
+        /* Booster Section */
+        .booster-box {
+            background: #eef3f8;
+            border-left: 5px solid var(--accent-blue);
+        }
+
+        .booster-result {
+            margin-top: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
 
         /* Table Styling */
         table {
@@ -89,23 +102,12 @@
             border-bottom: 1px solid var(--border-light);
         }
 
-        th {
-            background-color: var(--dark-blue);
-            color: white;
-        }
-
-        .term-header {
-            background-color: #e9ecef;
-            font-weight: bold;
-            color: var(--dark-blue);
-        }
-
-        .delete-btn {
-            background-color: #dc3545;
-            padding: 6px 10px;
-            font-size: 13px;
-        }
+        th { background-color: var(--dark-blue); color: white; }
+        .term-header { background-color: #e9ecef; font-weight: bold; color: var(--dark-blue); }
+        .delete-btn { background-color: var(--warning-red); padding: 6px 10px; font-size: 13px; }
         .delete-btn:hover { background-color: #c82333; }
+        .tbd-row { background-color: #fffacd; } 
+        .fail-row { background-color: #ffe6e6; color: #a00; } /* Highlight failed courses */
 
         /* Summary Section */
         .summary {
@@ -116,9 +118,12 @@
             padding: 20px;
             border-radius: 8px;
             margin-top: 10px;
-            font-size: 1.2rem;
+            font-size: 1.1rem;
             font-weight: bold;
         }
+
+        .summary div { display: flex; flex-direction: column; gap: 5px; }
+        .summary-right { text-align: right; font-size: 1.3rem; justify-content: center;}
 
         /* Modal Pop-up */
         .modal-overlay {
@@ -147,16 +152,14 @@
 </head>
 <body>
 
-    <!-- Welcome Pop-up Modal -->
     <div id="welcomeModal" class="modal-overlay">
         <div class="modal-content">
             <h2 style="border:none; color:var(--dark-blue); font-size:1.8rem;">Welcome to AOU GPA Calculator!</h2>
-            <p>Organize your academic journey term by term. Select your semester, add your courses, and track your progress securely on your device.</p>
+            <p>Track your academic progress and set goals. Add your current semester courses as "Planned (TBD)" to see what grades you need to boost your GPA!</p>
             <button onclick="closeModal()">Start Calculating</button>
         </div>
     </div>
 
-    <!-- Main App Interface -->
     <div class="container">
         <h1>AOU Academic Tracker</h1>
         
@@ -175,11 +178,12 @@
 
         <!-- Step 2: Add Courses -->
         <div class="section-box">
-            <h2>Step 2: Add Courses to Selected Term</h2>
+            <h2>Step 2: Add Courses (Completed or Current)</h2>
             <div class="form-group">
-                <input type="text" id="courseName" placeholder="Course Code (e.g. MKT112)" required>
+                <input type="text" id="courseName" placeholder="Course Code (e.g. SYS111)" required>
                 <input type="number" id="courseCredits" placeholder="Credits" min="1" max="10" required>
                 <select id="courseGrade">
+                    <option value="TBD">Planned (TBD)</option>
                     <option value="A">A</option>
                     <option value="B+">B+</option>
                     <option value="B">B</option>
@@ -192,14 +196,28 @@
             </div>
         </div>
 
-        <!-- Step 3: Transcript View -->
-        <div id="transcriptView">
-            <!-- Tables injected via JavaScript -->
+        <!-- Step 3: GPA Booster -->
+        <div class="section-box booster-box">
+            <h2>Step 3: GPA Booster (Goal Calculator)</h2>
+            <p style="font-size: 0.9rem; margin-top:0;">Enter your desired Cumulative GPA. The calculator will tell you what average grade you need in your <b>Planned (TBD)</b> courses to achieve it.</p>
+            <div class="form-group">
+                <input type="number" id="targetGPA" step="0.01" placeholder="Target GPA (e.g. 3.0)" style="max-width: 200px;">
+                <button onclick="calculateGoal()">Calculate Required Grades</button>
+            </div>
+            <div id="goalResult" class="booster-result"></div>
         </div>
 
+        <!-- Step 4: Transcript View -->
+        <div id="transcriptView"></div>
+
         <div class="summary">
-            <span>Total Earned Credits: <span id="totalCredits">0</span></span>
-            <span>Cumulative GPA: <span id="cumulativeGPA">0.00</span></span>
+            <div>
+                <span>Attempted Credits (GPA Denominator): <span id="totalAttempted">0</span></span>
+                <span style="color: #a3c2e0;">Earned Credits (For Graduation): <span id="totalEarned">0</span></span>
+            </div>
+            <div class="summary-right">
+                <span>Cumulative GPA: <span id="cumulativeGPA">0.00</span></span>
+            </div>
         </div>
     </div>
 
@@ -208,22 +226,25 @@
             'A': 4.0, 'B+': 3.5, 'B': 3.0, 'C+': 2.5, 'C': 2.0, 'D': 1.0, 'F': 0.0
         };
 
-        // Data structure: Array of course objects containing term data
-        let courses = JSON.parse(localStorage.getItem('aou_courses_v2')) || [];
+        let courses = JSON.parse(localStorage.getItem('aou_courses_v4')) || [];
+        
+        // Global variables for calculations
+        let globalAttemptedCredits = 0; 
+        let globalEarnedCredits = 0;
+        let globalEarnedPoints = 0;
+        let globalPlannedCredits = 0;
 
         window.onload = () => {
-            if (!localStorage.getItem('aou_visited_v2')) {
+            if (!localStorage.getItem('aou_visited_v4')) {
                 document.getElementById('welcomeModal').classList.remove('hidden');
-                localStorage.setItem('aou_visited_v2', 'true');
+                localStorage.setItem('aou_visited_v4', 'true');
             } else {
                 document.getElementById('welcomeModal').classList.add('hidden');
             }
             renderTranscript();
         };
 
-        function closeModal() {
-            document.getElementById('welcomeModal').classList.add('hidden');
-        }
+        function closeModal() { document.getElementById('welcomeModal').classList.add('hidden'); }
 
         function addCourse() {
             const semester = document.getElementById('termSemester').value;
@@ -233,17 +254,16 @@
             const grade = document.getElementById('courseGrade').value;
 
             if (!name || isNaN(credits) || !year) {
-                alert("Please ensure Course Name, Credits, and Year are filled out.");
+                alert("Please fill out Course Name, Credits, and Year.");
                 return;
             }
 
             const termId = `${semester} ${year}`;
-            const course = { id: Date.now(), termId, semester, year, name, credits, grade };
+            const course = { id: Date.now(), termId, name, credits, grade };
             
             courses.push(course);
             saveAndRender();
             
-            // Clear inputs for next course
             document.getElementById('courseName').value = '';
             document.getElementById('courseCredits').value = '';
             document.getElementById('courseName').focus();
@@ -255,7 +275,8 @@
         }
 
         function saveAndRender() {
-            localStorage.setItem('aou_courses_v2', JSON.stringify(courses));
+            localStorage.setItem('aou_courses_v4', JSON.stringify(courses));
+            document.getElementById('goalResult').innerHTML = ''; 
             renderTranscript();
         }
 
@@ -263,76 +284,117 @@
             const container = document.getElementById('transcriptView');
             container.innerHTML = '';
             
-            let globalCredits = 0;
-            let globalPoints = 0;
+            globalAttemptedCredits = 0;
+            globalEarnedCredits = 0;
+            globalEarnedPoints = 0;
+            globalPlannedCredits = 0;
 
-            // Group courses by Term
             const groupedCourses = courses.reduce((acc, course) => {
                 if (!acc[course.termId]) acc[course.termId] = [];
                 acc[course.termId].push(course);
                 return acc;
             }, {});
 
-            // Generate HTML for each Term
             for (const [termId, termCourses] of Object.entries(groupedCourses)) {
-                let termCredits = 0;
-                let termPoints = 0;
+                let termAttemptedCredits = 0;
+                let termEarnedCredits = 0;
+                let termEarnedPoints = 0;
 
                 let tableHTML = `
                     <table>
                         <thead>
-                            <tr>
-                                <th colspan="4" class="term-header">${termId}</th>
-                            </tr>
-                            <tr>
-                                <th>Course</th>
-                                <th>Credits</th>
-                                <th>Grade</th>
-                                <th>Action</th>
-                            </tr>
+                            <tr><th colspan="4" class="term-header">${termId}</th></tr>
+                            <tr><th>Course</th><th>Credits</th><th>Grade</th><th>Action</th></tr>
                         </thead>
                         <tbody>
                 `;
 
                 termCourses.forEach(course => {
-                    const points = gradeScale[course.grade] * course.credits;
-                    termCredits += course.credits;
-                    termPoints += points;
+                    const isPlanned = course.grade === 'TBD';
+                    const isFail = course.grade === 'F';
                     
-                    globalCredits += course.credits;
-                    globalPoints += points;
+                    let rowClass = '';
+                    if (isPlanned) rowClass = 'tbd-row';
+                    if (isFail) rowClass = 'fail-row';
+                    
+                    if (isPlanned) {
+                        globalPlannedCredits += course.credits;
+                    } else {
+                        const points = gradeScale[course.grade] * course.credits;
+                        
+                        // Attempted credits always increase (used for GPA)
+                        termAttemptedCredits += course.credits;
+                        globalAttemptedCredits += course.credits;
+                        
+                        termEarnedPoints += points;
+                        globalEarnedPoints += points;
+                        
+                        // Earned credits ONLY increase if the student didn't fail
+                        if (!isFail) {
+                            termEarnedCredits += course.credits;
+                            globalEarnedCredits += course.credits;
+                        }
+                    }
 
                     tableHTML += `
-                        <tr>
+                        <tr class="${rowClass}">
                             <td>${course.name}</td>
                             <td>${course.credits}</td>
-                            <td>${course.grade}</td>
+                            <td>${isPlanned ? '<i>Planned</i>' : course.grade}</td>
                             <td><button class="delete-btn" onclick="deleteCourse(${course.id})">Delete</button></td>
                         </tr>
                     `;
                 });
 
-                const termGPA = termCredits === 0 ? 0 : (termPoints / termCredits);
+                const termGPA = termAttemptedCredits === 0 ? 0 : (termEarnedPoints / termAttemptedCredits);
                 tableHTML += `
                         </tbody>
                         <tfoot>
                             <tr>
                                 <td colspan="4" style="text-align:right; font-size: 0.95rem; background:#f8f9fa;">
                                     <strong>Term GPA: ${termGPA.toFixed(2)}</strong> 
-                                    (Credits: ${termCredits})
+                                    (Attempted: ${termAttemptedCredits} | Earned: ${termEarnedCredits})
                                 </td>
                             </tr>
                         </tfoot>
                     </table>
                 `;
-                
                 container.innerHTML += tableHTML;
             }
 
-            // Update Global Summary
-            const cumulativeGPA = globalCredits === 0 ? 0 : (globalPoints / globalCredits);
-            document.getElementById('totalCredits').innerText = globalCredits;
+            const cumulativeGPA = globalAttemptedCredits === 0 ? 0 : (globalEarnedPoints / globalAttemptedCredits);
+            document.getElementById('totalAttempted').innerText = globalAttemptedCredits;
+            document.getElementById('totalEarned').innerText = globalEarnedCredits;
             document.getElementById('cumulativeGPA').innerText = cumulativeGPA.toFixed(2);
+        }
+
+        function calculateGoal() {
+            const targetGPA = parseFloat(document.getElementById('targetGPA').value);
+            const resultDiv = document.getElementById('goalResult');
+
+            if (isNaN(targetGPA)) {
+                resultDiv.innerHTML = '<span style="color:var(--warning-red);">Please enter a valid target GPA.</span>';
+                return;
+            }
+
+            if (globalPlannedCredits === 0) {
+                resultDiv.innerHTML = '<span style="color:var(--warning-red);">You must add at least one "Planned (TBD)" course to calculate a goal.</span>';
+                return;
+            }
+
+            // Target calculations are based on ATTEMPTED credits, because Fs drag down the math
+            const totalAttemptedTarget = globalAttemptedCredits + globalPlannedCredits;
+            const requiredTotalPoints = targetGPA * totalAttemptedTarget;
+            const pointsNeededFromPlanned = requiredTotalPoints - globalEarnedPoints;
+            const requiredTermGPA = pointsNeededFromPlanned / globalPlannedCredits;
+
+            if (requiredTermGPA > 4.0) {
+                resultDiv.innerHTML = `<span style="color:var(--warning-red);">To reach a ${targetGPA}, you need a GPA of ${requiredTermGPA.toFixed(2)} in your planned courses, which is mathematically impossible on a 4.0 scale. Try aiming slightly lower.</span>`;
+            } else if (requiredTermGPA <= 0) {
+                resultDiv.innerHTML = `<span style="color:var(--success-green);">Great news! You are already guaranteed to hit this target even if you get minimum passing grades in your planned courses.</span>`;
+            } else {
+                resultDiv.innerHTML = `<span style="color:var(--dark-blue);">To hit a Cumulative GPA of <b>${targetGPA}</b>, you need an average GPA of <b>${requiredTermGPA.toFixed(2)}</b> across your ${globalPlannedCredits} planned credits.</span>`;
+            }
         }
     </script>
 </body>
