@@ -10,6 +10,7 @@
             --dark-blue: #0A2342;
             --accent-blue: #174276;
             --text-dark: #333;
+            --border-light: #e0e0e0;
         }
 
         body {
@@ -23,7 +24,7 @@
         }
 
         .container {
-            max-width: 800px;
+            max-width: 850px;
             width: 100%;
             background: white;
             padding: 30px;
@@ -32,54 +33,60 @@
             border-top: 6px solid var(--dark-blue);
         }
 
-        h1, h2 {
-            color: var(--dark-blue);
-            text-align: center;
+        h1 { color: var(--dark-blue); text-align: center; }
+        h2 { color: var(--accent-blue); font-size: 1.2rem; border-bottom: 2px solid var(--border-light); padding-bottom: 5px;}
+
+        /* Form Sections */
+        .section-box {
+            background: #f8f9fa;
+            border: 1px solid var(--border-light);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
         }
 
-        /* Form Styling */
         .form-group {
             display: flex;
             gap: 10px;
-            margin-bottom: 20px;
             flex-wrap: wrap;
+            align-items: center;
         }
 
         input, select, button {
-            padding: 12px;
+            padding: 10px 12px;
             border: 1px solid #ccc;
             border-radius: 6px;
             font-size: 16px;
         }
 
-        input { flex: 2; }
-        select { flex: 1; }
+        input[type="text"] { flex: 2; min-width: 200px;}
+        input[type="number"], select { flex: 1; min-width: 100px; }
         
         button {
             background-color: var(--dark-blue);
             color: white;
             border: none;
             cursor: pointer;
-            flex: 1;
             font-weight: bold;
             transition: background 0.3s ease;
+            padding: 12px 20px;
         }
 
-        button:hover {
-            background-color: var(--accent-blue);
-        }
+        button:hover { background-color: var(--accent-blue); }
+        button:disabled { background-color: #a0a0a0; cursor: not-allowed; }
 
         /* Table Styling */
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 20px;
+            margin-top: 10px;
+            margin-bottom: 30px;
         }
 
         th, td {
             text-align: left;
             padding: 12px;
-            border-bottom: 1px solid #eee;
+            border-bottom: 1px solid var(--border-light);
         }
 
         th {
@@ -87,13 +94,17 @@
             color: white;
         }
 
-        .delete-btn {
-            background-color: #dc3545;
-            padding: 6px 12px;
-            font-size: 14px;
-            flex: none;
+        .term-header {
+            background-color: #e9ecef;
+            font-weight: bold;
+            color: var(--dark-blue);
         }
 
+        .delete-btn {
+            background-color: #dc3545;
+            padding: 6px 10px;
+            font-size: 13px;
+        }
         .delete-btn:hover { background-color: #c82333; }
 
         /* Summary Section */
@@ -104,7 +115,7 @@
             color: white;
             padding: 20px;
             border-radius: 8px;
-            margin-top: 30px;
+            margin-top: 10px;
             font-size: 1.2rem;
             font-weight: bold;
         }
@@ -125,12 +136,11 @@
             padding: 40px;
             border-radius: 12px;
             text-align: center;
-            max-width: 400px;
+            max-width: 450px;
             border: 4px solid var(--dark-blue);
             box-shadow: 0 10px 25px rgba(0,0,0,0.3);
         }
 
-        .modal-content h2 { margin-top: 0; }
         .hidden { display: none !important; }
 
     </style>
@@ -140,138 +150,189 @@
     <!-- Welcome Pop-up Modal -->
     <div id="welcomeModal" class="modal-overlay">
         <div class="modal-content">
-            <h2>Welcome to AOU GPA Calculator!</h2>
-            <p>Track your courses, credits, and GPA seamlessly. All your data is saved securely on your device.</p>
+            <h2 style="border:none; color:var(--dark-blue); font-size:1.8rem;">Welcome to AOU GPA Calculator!</h2>
+            <p>Organize your academic journey term by term. Select your semester, add your courses, and track your progress securely on your device.</p>
             <button onclick="closeModal()">Start Calculating</button>
         </div>
     </div>
 
     <!-- Main App Interface -->
     <div class="container">
-        <h1>AOU GPA Calculator</h1>
+        <h1>AOU Academic Tracker</h1>
         
-        <div class="form-group">
-            <input type="text" id="courseName" placeholder="Course Name (e.g. MKT112)" required>
-            <input type="number" id="courseCredits" placeholder="Credits" min="1" max="10" required>
-            <select id="courseGrade">
-                <option value="A">A</option>
-                <option value="B+">B+</option>
-                <option value="B">B</option>
-                <option value="C+">C+</option>
-                <option value="C">C</option>
-                <option value="D">D</option>
-                <option value="F">F</option>
-            </select>
-            <button onclick="addCourse()">Add Course</button>
+        <!-- Step 1: Set Term -->
+        <div class="section-box">
+            <h2>Step 1: Select Term</h2>
+            <div class="form-group">
+                <select id="termSemester">
+                    <option value="Fall">Fall (Semester 1)</option>
+                    <option value="Spring">Spring (Semester 2)</option>
+                    <option value="Summer">Summer</option>
+                </select>
+                <input type="number" id="termYear" value="2026" min="2000" max="2100">
+            </div>
         </div>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Course</th>
-                    <th>Credits</th>
-                    <th>Grade</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody id="courseList">
-                <!-- Courses injected via JavaScript -->
-            </tbody>
-        </table>
+        <!-- Step 2: Add Courses -->
+        <div class="section-box">
+            <h2>Step 2: Add Courses to Selected Term</h2>
+            <div class="form-group">
+                <input type="text" id="courseName" placeholder="Course Code (e.g. MKT112)" required>
+                <input type="number" id="courseCredits" placeholder="Credits" min="1" max="10" required>
+                <select id="courseGrade">
+                    <option value="A">A</option>
+                    <option value="B+">B+</option>
+                    <option value="B">B</option>
+                    <option value="C+">C+</option>
+                    <option value="C">C</option>
+                    <option value="D">D</option>
+                    <option value="F">F</option>
+                </select>
+                <button id="addBtn" onclick="addCourse()">Add Course</button>
+            </div>
+        </div>
+
+        <!-- Step 3: Transcript View -->
+        <div id="transcriptView">
+            <!-- Tables injected via JavaScript -->
+        </div>
 
         <div class="summary">
-            <span>Total Credits: <span id="totalCredits">0</span></span>
+            <span>Total Earned Credits: <span id="totalCredits">0</span></span>
             <span>Cumulative GPA: <span id="cumulativeGPA">0.00</span></span>
         </div>
     </div>
 
     <script>
-        // GPA Scale Mapping
         const gradeScale = {
             'A': 4.0, 'B+': 3.5, 'B': 3.0, 'C+': 2.5, 'C': 2.0, 'D': 1.0, 'F': 0.0
         };
 
-        // Initialize courses array from browser Local Storage
-        let courses = JSON.parse(localStorage.getItem('aou_courses')) || [];
+        // Data structure: Array of course objects containing term data
+        let courses = JSON.parse(localStorage.getItem('aou_courses_v2')) || [];
 
-        // Application Start
         window.onload = () => {
-            // Check if user has visited before to handle the pop-up
-            if (!localStorage.getItem('aou_visited')) {
+            if (!localStorage.getItem('aou_visited_v2')) {
                 document.getElementById('welcomeModal').classList.remove('hidden');
-                localStorage.setItem('aou_visited', 'true');
+                localStorage.setItem('aou_visited_v2', 'true');
             } else {
                 document.getElementById('welcomeModal').classList.add('hidden');
             }
-            renderTable();
+            renderTranscript();
         };
 
-        // Close Welcome Pop-up
         function closeModal() {
             document.getElementById('welcomeModal').classList.add('hidden');
         }
 
-        // Add a new course
         function addCourse() {
-            const name = document.getElementById('courseName').value;
+            const semester = document.getElementById('termSemester').value;
+            const year = document.getElementById('termYear').value;
+            const name = document.getElementById('courseName').value.trim();
             const credits = parseFloat(document.getElementById('courseCredits').value);
             const grade = document.getElementById('courseGrade').value;
 
-            if (!name || isNaN(credits)) {
-                alert("Please enter a valid course name and credit amount.");
+            if (!name || isNaN(credits) || !year) {
+                alert("Please ensure Course Name, Credits, and Year are filled out.");
                 return;
             }
 
-            const course = { id: Date.now(), name, credits, grade };
+            const termId = `${semester} ${year}`;
+            const course = { id: Date.now(), termId, semester, year, name, credits, grade };
+            
             courses.push(course);
             saveAndRender();
             
-            // Clear inputs
+            // Clear inputs for next course
             document.getElementById('courseName').value = '';
             document.getElementById('courseCredits').value = '';
+            document.getElementById('courseName').focus();
         }
 
-        // Remove a course
         function deleteCourse(id) {
             courses = courses.filter(c => c.id !== id);
             saveAndRender();
         }
 
-        // Save to Local Storage and Update UI
         function saveAndRender() {
-            localStorage.setItem('aou_courses', JSON.stringify(courses));
-            renderTable();
+            localStorage.setItem('aou_courses_v2', JSON.stringify(courses));
+            renderTranscript();
         }
 
-        // Render the Table and Calculate GPA
-        function renderTable() {
-            const tbody = document.getElementById('courseList');
-            tbody.innerHTML = '';
+        function renderTranscript() {
+            const container = document.getElementById('transcriptView');
+            container.innerHTML = '';
             
-            let totalCredits = 0;
-            let totalQualityPoints = 0;
+            let globalCredits = 0;
+            let globalPoints = 0;
 
-            courses.forEach(course => {
-                // Math for GPA
-                const points = gradeScale[course.grade] * course.credits;
-                totalCredits += course.credits;
-                totalQualityPoints += points;
+            // Group courses by Term
+            const groupedCourses = courses.reduce((acc, course) => {
+                if (!acc[course.termId]) acc[course.termId] = [];
+                acc[course.termId].push(course);
+                return acc;
+            }, {});
 
-                // Create Row
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${course.name}</td>
-                    <td>${course.credits}</td>
-                    <td>${course.grade}</td>
-                    <td><button class="delete-btn" onclick="deleteCourse(${course.id})">Delete</button></td>
+            // Generate HTML for each Term
+            for (const [termId, termCourses] of Object.entries(groupedCourses)) {
+                let termCredits = 0;
+                let termPoints = 0;
+
+                let tableHTML = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th colspan="4" class="term-header">${termId}</th>
+                            </tr>
+                            <tr>
+                                <th>Course</th>
+                                <th>Credits</th>
+                                <th>Grade</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
                 `;
-                tbody.appendChild(row);
-            });
 
-            // Update Summary Bar
-            const gpa = totalCredits === 0 ? 0 : (totalQualityPoints / totalCredits);
-            document.getElementById('totalCredits').innerText = totalCredits;
-            document.getElementById('cumulativeGPA').innerText = gpa.toFixed(2);
+                termCourses.forEach(course => {
+                    const points = gradeScale[course.grade] * course.credits;
+                    termCredits += course.credits;
+                    termPoints += points;
+                    
+                    globalCredits += course.credits;
+                    globalPoints += points;
+
+                    tableHTML += `
+                        <tr>
+                            <td>${course.name}</td>
+                            <td>${course.credits}</td>
+                            <td>${course.grade}</td>
+                            <td><button class="delete-btn" onclick="deleteCourse(${course.id})">Delete</button></td>
+                        </tr>
+                    `;
+                });
+
+                const termGPA = termCredits === 0 ? 0 : (termPoints / termCredits);
+                tableHTML += `
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="4" style="text-align:right; font-size: 0.95rem; background:#f8f9fa;">
+                                    <strong>Term GPA: ${termGPA.toFixed(2)}</strong> 
+                                    (Credits: ${termCredits})
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                `;
+                
+                container.innerHTML += tableHTML;
+            }
+
+            // Update Global Summary
+            const cumulativeGPA = globalCredits === 0 ? 0 : (globalPoints / globalCredits);
+            document.getElementById('totalCredits').innerText = globalCredits;
+            document.getElementById('cumulativeGPA').innerText = cumulativeGPA.toFixed(2);
         }
     </script>
 </body>
